@@ -10,7 +10,7 @@ from kafka.errors import KafkaError
 # Configuration
 KAFKA_BROKER = "localhost:29092"
 TOPIC = "raw-logs"
-script_dir = Path(__file__).parent.parent
+script_dir = Path(__file__).resolve().parents[2]
 LOG_FILE = script_dir / "logs" / "system.log"
 
 print("=" * 60)

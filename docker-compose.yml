@@ -20,39 +20,42 @@ services:
     depends_on:
       - zookeeper
     environment:
-      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-
       # Listeners
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
       KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092
       KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
-
-       # Required for single-broker setup
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
+      # Required for single-broker setup
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
     ports:
       - "9092:9092"
       - "29092:29092"
-    networks:
-      - bigdata
-  # ===== FLUME =====
-  flume:
-    build:
-      context: ./flume
-    container_name: flume
-    depends_on:
-      - kafka
     volumes:
-      - ./logs:/logs
-      - ./flume/flume.conf:/opt/flume/conf/flume.conf
-    command: >
-      flume-ng agent
-      --conf /opt/flume/conf
-      --conf-file /opt/flume/conf/flume.conf
-      --name agent
-      -Dflume.root.logger=INFO,console
+      - kafka_data:/var/lib/kafka/data
     networks:
       - bigdata
+  # # ===== FLUME =====
+  # flume:
+  #   build:
+  #     context: ./flume
+  #   container_name: flume
+  #   depends_on:
+  #     - kafka
+  #   volumes:
+  #     - ./logs:/logs
+  #     - ./flume/flume.conf:/opt/flume/conf/flume.conf
+  #   command: >
+  #     flume-ng agent
+  #     --conf /opt/flume/conf
+  #     --conf-file /opt/flume/conf/flume.conf
+  #     --name agent
+  #     -Dflume.root.logger=INFO,console
+  #   networks:
+  #     - bigdata
 
   # ===== HADOOP =====
 # ================================================
@@ -131,6 +134,7 @@ services:
 
   # ===== HIVE METASTORE (OFFICIAL) =====
   hive-metastore-postgresql:
+  
     image: postgres:13
     container_name: hive-metastore-postgresql
     environment:
@@ -170,6 +174,7 @@ services:
       - "9083:9083"
     networks:
       - bigdata
+<<<<<<< HEAD
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/0.0.0.0/9083 || exit 1'"]
       interval: 10s
@@ -177,6 +182,10 @@ services:
       retries: 10
       start_period: 40s
 
+=======
+    volumes:
+      - hive_warehouse:/opt/hive/data/warehouse
+>>>>>>> d586bac (updated projet phase 1 ingestion done)
 
   # ===== HIVE SERVER2 =====
   hive-server:
@@ -195,7 +204,12 @@ services:
       - "10000:10000"
     networks:
       - bigdata
+<<<<<<< HEAD
   
+=======
+    volumes:
+      - hive_warehouse:/opt/hive/data/warehouse
+>>>>>>> d586bac (updated projet phase 1 ingestion done)
 
   # ===== SPARK =====
 
@@ -236,7 +250,11 @@ volumes:
   historyserver_data:
   hive_pgdata:
   hive_warehouse:
+<<<<<<< HEAD
   hive-postgres-data:
+=======
+  kafka_data:
+>>>>>>> d586bac (updated projet phase 1 ingestion done)
 
 # ===== NETWORK =====
 networks:
