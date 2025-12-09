@@ -188,6 +188,8 @@ services:
       CORE_CONF_fs_defaultFS: "hdfs://namenode:9000"
       HDFS_CONF_dfs_replication: 1
       CORE_CONF_hadoop_http_staticuser_user: "root"
+      # Skip schema initialization - metastore service handles it
+      SKIP_SCHEMA_INIT: "true"
     depends_on:
       hive-metastore:
         condition: service_healthy
@@ -227,6 +229,26 @@ services:
       - ./hadoop-config:/etc/hadoop
     networks:
       - bigdata
+  
+  superset:
+    build:
+      context: .
+      dockerfile: config/superset/Dockerfile
+    container_name: superset
+    ports:
+      - "5000:8088"
+    environment:
+      - "SUPERSET_SECRET_KEY=tIRbp+q0KF3Oe3OjdaHYNoKTVuc3dn4fBjG+MH/S+p4="
+      - "SUPERSET_SQLALCHEMY_DATABASE_URI=postgresql+psycopg2://hive:hive@hive-metastore-postgresql:5432/metastore"
+    volumes:
+      - superset_home:/home/superset/superset_home
+    depends_on:
+      hive-metastore-postgresql:
+        condition: service_healthy
+      hive-server:
+        condition: service_started
+    networks:
+      - bigdata
 
 
 # ===== VOLUMES =====
@@ -237,6 +259,7 @@ volumes:
   hive_pgdata:
   hive_warehouse:
   hive-postgres-data:
+  superset_home:
 
 # ===== NETWORK =====
 networks:
