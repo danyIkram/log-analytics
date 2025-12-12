@@ -16615,6 +16615,7 @@
 16	Mar	11	14:39:35	DEBUG	systemd	31504	HighMem zone: 1135 pages, LIFO batch:8803	E50	HighMem zone: <*> pages, LIFO batch:<*>
 17	Jun	4	14:39:36	INFO	auditd	12305	Initializing random number generator: succeeded	E54	Initializing random number generator: succeeded
 18	Mar	22	14:39:38	INFO	sshd	23796	authentication failure; logname= uid=0 euid=0 tty=NODEVssh ruser= rhost=192.168.1.138	E16	authentication failure; logname= uid=0 euid=0 tty=NODEVssh ruser= rhost=<*>
+<<<<<<< HEAD
 1	Feb	5	12:55:26	DEBUG	networkd	44570	Connection from 192.168.1.44 port 192.168.1.60	E100	Connection from <*> port <*>
 2	Jan	13	12:55:27	DEBUG	sshd	15079	authentication failure; logname= uid=0 euid=0 tty=NODEVssh ruser= rhost=192.168.1.168	E16	authentication failure; logname= uid=0 euid=0 tty=NODEVssh ruser= rhost=<*>
 3	Nov	18	12:55:28	DEBUG	sshd	45929	Initializing random number generator: succeeded	E54	Initializing random number generator: succeeded

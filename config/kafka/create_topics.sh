@@ -26,6 +26,31 @@ docker exec kafka kafka-topics \
   --partitions 1 \
   --replication-factor 1
 
+docker exec kafka kafka-topics \
+  --create \
+  --topic clean-logs \
+  --bootstrap-server kafka:9092 \
+  --partitions 1 \
+  --replication-factor 1
+
+
+# Create enriched logs topic
+docker exec kafka kafka-topics \
+  --create \
+  --topic enriched-logs \
+  --bootstrap-server kafka:9092 \
+  --partitions 1 \
+  --replication-factor 1
+echo "✔ All topics created!"
+
+
+# Create AGGREGATED logs topic
+docker exec kafka kafka-topics \
+  --create \
+  --topic dlq-logs \
+  --bootstrap-server kafka:9092 \
+  --partitions 1 \
+  --replication-factor 1
 echo "✔ All topics created!"
 
 echo "Applying 7-day retention policies..."
@@ -48,6 +73,30 @@ docker exec kafka kafka-configs --alter \
   --entity-type topics \
   --entity-name aggregated-logs \
   --add-config retention.ms=604800000
+
+
+
+docker exec kafka kafka-configs --alter \
+  --bootstrap-server kafka:9092 \
+  --entity-type topics \
+  --entity-name clean-logs \
+  --add-config retention.ms=604800000
+
+  
+docker exec kafka kafka-configs --alter \
+  --bootstrap-server kafka:9092 \
+  --entity-type topics \
+  --entity-name enriched-logs \
+  --add-config retention.ms=604800000
+
+
+docker exec kafka kafka-configs --alter \
+  --bootstrap-server kafka:9092 \
+  --entity-type topics \
+  --entity-name dlq-logs \
+  --add-config retention.ms=604800000
+
+
 
 echo "Kafka setup completed successfully!"
 
