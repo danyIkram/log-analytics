@@ -1,4 +1,5 @@
-version: '3.8'
+# Docker Compose file for Log Analytics Big Data Pipeline
+# Note: version field is deprecated in newer Docker Compose versions
 
 services:
   # ===== ZOOKEEPER =====
@@ -38,29 +39,11 @@ services:
       - kafka_data:/var/lib/kafka/data
     networks:
       - bigdata
-  # # ===== FLUME =====
-  # flume:
-  #   build:
-  #     context: ./flume
-  #   container_name: flume
-  #   depends_on:
-  #     - kafka
-  #   volumes:
-  #     - ./logs:/logs
-  #     - ./flume/flume.conf:/opt/flume/conf/flume.conf
-  #   command: >
-  #     flume-ng agent
-  #     --conf /opt/flume/conf
-  #     --conf-file /opt/flume/conf/flume.conf
-  #     --name agent
-  #     -Dflume.root.logger=INFO,console
-  #   networks:
-  #     - bigdata
 
   # ===== HADOOP =====
-# ================================================
-# FIXED HDFS — NameNode + DataNode + YARN Services
-# ================================================
+  # ================================================
+  # FIXED HDFS — NameNode + DataNode + YARN Services
+  # ================================================
 
   namenode:
     image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
@@ -71,9 +54,9 @@ services:
       CLUSTER_NAME: "hadoop"
       CORE_CONF_fs_defaultFS: hdfs://namenode:9000
       HDFS_CONF_dfs_replication: 1
-      #SERVICE_PRECONDITION: "datanode:9864"
     volumes:
       - namenode_data:/hadoop/dfs/name
+      - ./logs:/logs  # Mount logs directory for Airflow DAGs
     ports:
       - "9870:9870"
       - "9000:9000"
@@ -84,9 +67,10 @@ services:
     image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
     container_name: datanode
     restart: always
+    depends_on:
+      - namenode
     environment:
       CORE_CONF_fs_defaultFS: hdfs://namenode:9000
-      #SERVICE_PRECONDITION: "namenode:9870"
     volumes:
       - datanode_data:/hadoop/dfs/data
     ports:
@@ -98,6 +82,9 @@ services:
     image: bde2020/hadoop-resourcemanager:2.0.0-hadoop3.2.1-java8
     container_name: resourcemanager
     restart: always
+    depends_on:
+      - namenode
+      - datanode
     environment:
       CORE_CONF_fs_defaultFS: hdfs://namenode:9000
       YARN_CONF_yarn_resourcemanager_hostname: resourcemanager
@@ -111,6 +98,9 @@ services:
     image: bde2020/hadoop-nodemanager:2.0.0-hadoop3.2.1-java8
     container_name: nodemanager
     restart: always
+    depends_on:
+      - namenode
+      - datanode
     environment:
       CORE_CONF_fs_defaultFS: hdfs://namenode:9000
       SERVICE_PRECONDITION: "namenode:9870 datanode:9864"
@@ -121,10 +111,12 @@ services:
     image: bde2020/hadoop-historyserver:2.0.0-hadoop3.2.1-java8
     container_name: historyserver
     restart: always
+    depends_on:
+      - namenode
+      - datanode
     environment:
       CORE_CONF_fs_defaultFS: hdfs://namenode:9000
       SERVICE_PRECONDITION: "namenode:9870 datanode:9864"
-      
     volumes:
       - historyserver_data:/hadoop/yarn/timeline
     ports:
@@ -134,7 +126,6 @@ services:
 
   # ===== HIVE METASTORE (OFFICIAL) =====
   hive-metastore-postgresql:
-  
     image: postgres:13
     container_name: hive-metastore-postgresql
     environment:
@@ -142,7 +133,6 @@ services:
       POSTGRES_USER: hive
       POSTGRES_PASSWORD: hive
     volumes:
-      #- hive_pgdata:/var/lib/postgresql/data
       - hive-postgres-data:/var/lib/postgresql/data
     ports:
       - "5432:5432"
@@ -166,6 +156,7 @@ services:
       SERVICE_NAME: metastore
     volumes:
       - ./drivers/postgresql-42.7.3.jar:/opt/hive/lib/postgresql-42.7.3.jar
+      - hive_warehouse:/opt/hive/data/warehouse
     command: ["bash", "-c", "mkdir -p /tmp/hive && /opt/hive/bin/hive --service metastore"]
     depends_on:
       hive-metastore-postgresql:
@@ -174,18 +165,12 @@ services:
       - "9083:9083"
     networks:
       - bigdata
-<<<<<<< HEAD
     healthcheck:
       test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/0.0.0.0/9083 || exit 1'"]
       interval: 10s
       timeout: 10s
       retries: 10
       start_period: 40s
-
-=======
-    volumes:
-      - hive_warehouse:/opt/hive/data/warehouse
->>>>>>> d586bac (updated projet phase 1 ingestion done)
 
   # ===== HIVE SERVER2 =====
   hive-server:
@@ -197,8 +182,7 @@ services:
       CORE_CONF_fs_defaultFS: "hdfs://namenode:9000"
       HDFS_CONF_dfs_replication: 1
       CORE_CONF_hadoop_http_staticuser_user: "root"
-      # Skip schema initialization - metastore service handles it
-      SKIP_SCHEMA_INIT: "true"
+      SKIP_SCHEMA_INIT: "true"  # Important, pour éviter le conflit Derby
     depends_on:
       hive-metastore:
         condition: service_healthy
@@ -206,12 +190,9 @@ services:
       - "10000:10000"
     networks:
       - bigdata
-<<<<<<< HEAD
-  
-=======
     volumes:
       - hive_warehouse:/opt/hive/data/warehouse
->>>>>>> d586bac (updated projet phase 1 ingestion done)
+    command: [ "bash", "-c", "/opt/hive/bin/hive --service hiveserver2" ]
 
   # ===== SPARK =====
 
@@ -230,14 +211,14 @@ services:
     networks:
       - bigdata
 
-
   spark-worker:
     image: bde2020/spark-worker:3.1.1-hadoop3.2
     container_name: spark-worker
+    depends_on:
+      - spark-master
     environment:
       - "SPARK_MASTER=spark://spark-master:7077"
       - "SPARK_EXTRA_CLASSPATH=/opt/spark/jars/spark-sql-kafka-0-10_2.12-3.1.1.jar:/opt/spark/jars/kafka-clients-2.8.0.jar"
-      - spark-master
     volumes:
       - ./scripts:/opt/spark-apps/scripts
       - ./hadoop-config:/etc/hadoop
@@ -263,6 +244,58 @@ services:
         condition: service_started
     networks:
       - bigdata
+  
+  airflow-postgres:
+    image: postgres:13
+    container_name: airflow-postgres
+    environment:
+      POSTGRES_USER: airflow
+      POSTGRES_PASSWORD: airflow
+      POSTGRES_DB: airflow
+    volumes:
+      - airflow_pgdata:/var/lib/postgresql/data
+    networks:
+      - bigdata
+
+  airflow-webserver:
+    build:
+      context: .
+      dockerfile: config/airflow/Dockerfile
+    container_name: airflow-webserver
+    depends_on:
+      - airflow-postgres
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-postgres:5432/airflow
+      AIRFLOW__CORE__FERNET_KEY: ""
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./scripts:/opt/airflow/scripts
+      - /var/run/docker.sock:/var/run/docker.sock  # Required for docker exec in DAGs
+    ports:
+      - "8081:8080"
+    command: webserver
+    networks:
+      - bigdata
+
+  airflow-scheduler:
+    build:
+      context: .
+      dockerfile: config/airflow/Dockerfile
+    container_name: airflow-scheduler
+    depends_on:
+      - airflow-postgres
+      - airflow-webserver
+    environment:
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://airflow:airflow@airflow-postgres:5432/airflow
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./scripts:/opt/airflow/scripts
+      - /var/run/docker.sock:/var/run/docker.sock  # Required for docker exec in DAGs
+    command: scheduler
+    networks:
+      - bigdata
 
 
 # ===== VOLUMES =====
@@ -270,14 +303,12 @@ volumes:
   namenode_data:
   datanode_data:
   historyserver_data:
-  hive_pgdata:
-  hive_warehouse:
-<<<<<<< HEAD
-  hive-postgres-data:
-=======
+  hive_warehouse:  # Volume pour Hive warehouse (utilisé par hive-metastore et hive-server)
+  hive-postgres-data:  # Volume pour PostgreSQL de Hive Metastore
   kafka_data:
->>>>>>> d586bac (updated projet phase 1 ingestion done)
   superset_home:
+  airflow_pgdata:
+
 
 # ===== NETWORK =====
 networks:
